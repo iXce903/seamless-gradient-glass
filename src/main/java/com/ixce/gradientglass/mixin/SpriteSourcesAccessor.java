@@ -15,7 +15,9 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 //?} else {
 /*import net.minecraft.client.renderer.texture.atlas.SpriteSourceType;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.gen.Invoker;
+import org.spongepowered.asm.mixin.gen.Accessor;
+import net.minecraft.resources.ResourceLocation;
+import com.google.common.collect.BiMap;
 *///?}
 
 @Mixin(SpriteSources.class)
@@ -30,8 +32,8 @@ public interface SpriteSourcesAccessor {
         throw new AssertionError();
     }
     //?} else {
-    /*@Invoker("register")
-    static SpriteSourceType gradientglass$register(String name, MapCodec<? extends SpriteSource> codec) {
+    /*@Accessor("TYPES")
+    static BiMap<ResourceLocation, SpriteSourceType> gradientglass$types() {
         throw new AssertionError();
     }
     *///?}
