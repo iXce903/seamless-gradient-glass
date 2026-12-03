@@ -127,17 +127,13 @@ abstract class BeaconRendererMixin {
     @Unique
     private static int gradientglass$drawingBelow;
 
+        //? if >=1.21.5 {
     @WrapOperation(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/blockentity/BeaconRenderer;renderBeaconBeam(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;FFJIII)V"))
     private void gradientglass$section(PoseStack poses, MultiBufferSource buffers, float partialTick, float scale,
                                        long gameTime, int bottom, int height, int color, Operation<Void> original,
-                                       //? if >=1.21.5 {
                                        @Local(argsOnly = true) BlockEntity entity,
                                        @Local List<BeaconBeamOwner.Section> sections,
-                                       //?} else {
-                                       /*@Local(argsOnly = true) BeaconBlockEntity entity,
-                                       @Local List<BeaconBlockEntity.BeaconBeamSection> sections,
-                                       *///?}
                                        @Local(ordinal = 3) int index) {
         int below = 0;
         if (GlassConfig.beaconGradient() && entity instanceof BeaconBlockEntity && index > 0 && index < sections.size()) {
@@ -151,6 +147,27 @@ abstract class BeaconRendererMixin {
             gradientglass$drawingBelow = 0;
         }
     }
+
+    //?} else {
+    /*@WrapOperation(method = "render(Lnet/minecraft/world/level/block/entity/BeaconBlockEntity;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;II)V",
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/blockentity/BeaconRenderer;renderBeaconBeam(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;FJIII)V"))
+    private void gradientglass$legacySection(PoseStack poses, MultiBufferSource buffers, float partialTick,
+                                             long gameTime, int bottom, int height, int color, Operation<Void> original,
+                                             @Local List<BeaconBlockEntity.BeaconBeamSection> sections,
+                                             @Local(index = 11) int index) {
+        gradientglass$drawingBelow = 0;
+        if (GlassConfig.beaconGradient() && index > 0) {
+            int previous = sections.get(index - 1).getColor();
+            if (previous != color) gradientglass$drawingBelow = previous;
+        }
+        try {
+            original.call(poses, buffers, partialTick, gameTime, bottom, height, color);
+        } finally {
+            gradientglass$drawingBelow = 0;
+        }
+    }
+    *///?}
 
     @Inject(method = "renderPart", at = @At("HEAD"), cancellable = true)
     private static void gradientglass$fade(PoseStack poses, VertexConsumer consumer, int color, int bottom, int top,
