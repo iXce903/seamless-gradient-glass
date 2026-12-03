@@ -28,7 +28,10 @@ import org.slf4j.LoggerFactory;
 public final class GlassSprites implements SpriteSource {
     public static final MapCodec<GlassSprites> CODEC = MapCodec.unit(new GlassSprites());
     //? if <1.21.4 {
-    /*public static final SpriteSourceType TYPE = SpriteSourcesAccessor.gradientglass$register("gradientglass:glass", CODEC);
+        /*public static final SpriteSourceType TYPE = new SpriteSourceType(CODEC);
+    static {
+        SpriteSourcesAccessor.gradientglass$types().put(ResourceLocation.fromNamespaceAndPath("gradientglass", "glass"), TYPE);
+    }
     *///?}
     private static final Logger LOG = LoggerFactory.getLogger("gradientglass");
     private static final int MATERIALS = GlassMaterial.NAMES.length;
