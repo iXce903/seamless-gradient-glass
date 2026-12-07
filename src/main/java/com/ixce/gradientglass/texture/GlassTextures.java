@@ -96,6 +96,8 @@ public final class GlassTextures {
     }
 
     public GlassTexture block(int material, int tile) {
+        if (material < 0 || material >= blocks.length) material = GlassMaterial.CLEAR;
+        if (tile < 0 || tile >= blocks[material].length) tile = 0;
         return blocks[material][tile];
     }
 

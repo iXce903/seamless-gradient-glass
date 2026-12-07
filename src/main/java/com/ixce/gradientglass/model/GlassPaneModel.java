@@ -45,7 +45,7 @@ public final class GlassPaneModel extends WrapperBlockStateModel {
         var textures = this.textures.get();
         var field = FIELD.get();
         field.begin(view, pos, textures);
-          if (field.state(0, 0, 0) != state) {
+        if (GlassMaterial.ofPane(state) == GlassMaterial.NONE || field.state(0, 0, 0) != state) {
             super.emitQuads(out, view, pos, state, random, cullTest);
             return;
         }

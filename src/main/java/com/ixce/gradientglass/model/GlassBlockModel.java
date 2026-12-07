@@ -43,7 +43,8 @@ public final class GlassBlockModel extends WrapperBlockStateModel {
                           RandomSource random, Predicate<Direction> cullTest) {
         var sampler = SAMPLER.get();
         sampler.begin(view, pos, textures.get());
-        if (sampler.around.state(0, 0, 0) != state) {
+        int material = sampler.get(0, 0, 0);
+        if (material == GlassMaterial.NONE || sampler.around.state(0, 0, 0) != state) {
             super.emitQuads(out, view, pos, state, random, cullTest);
             return;
         }
@@ -60,7 +61,6 @@ public final class GlassBlockModel extends WrapperBlockStateModel {
             }
             faces = shell.faces;
         }
-        int material = sampler.get(0, 0, 0);
         for (Direction face : FACES) {
             if ((faces & (1 << face.ordinal())) != 0 && !cullTest.test(face) && sampler.get(face, 1) == GlassMaterial.NONE) {
                 emitFace(out, sampler, material, face);
