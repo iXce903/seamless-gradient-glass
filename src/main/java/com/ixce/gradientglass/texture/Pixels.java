@@ -22,7 +22,7 @@ record Pixels(int size, int[] argb) {
     }
 
     SpriteContents withBorders(Identifier id, int edges) {
-        int border = 1;
+        int border = size == 1 ? 0 : 1;
         var image = new NativeImage(size, size, false);
         for (int y = 0; y < size; y++) {
             for (int x = 0; x < size; x++) {
