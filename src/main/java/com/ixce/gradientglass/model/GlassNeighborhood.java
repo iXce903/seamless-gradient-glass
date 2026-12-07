@@ -74,21 +74,23 @@ final class GlassNeighborhood {
             Arrays.fill(visited, 0);
             stamp = 1;
         }
-        int self = material(0, 0, 0);
+        int center = load(0, 0, 0);
+        int self = materials[center];
+        boolean pane = panes[center];
         boolean clear = self == GlassMaterial.CLEAR;
         boolean blendPatterns = !clear && GlassConfig.current.patternLayers > 0;
         // Only glass connected to this block takes part in the transition.
         fade.clear();
         patterns.clear();
         int head = 0, tail = 0;
-        queue[tail++] = index(0, 0, 0);
-        visited[index(0, 0, 0)] = stamp;
+        queue[tail++] = center;
+        visited[center] = stamp;
         while (head < tail) {
             int cell = queue[head++];
             int dx = cell % 5 - 2, dy = cell / 5 % 5 - 2, dz = cell / 25 - 2;
             int other = materials[cell];
             if ((other == GlassMaterial.CLEAR) != clear) fade.add(dx, dy, dz, other);
-            else if (blendPatterns && other != self && !textures.samePattern(self, other)) patterns.add(dx, dy, dz, other);
+            else if (blendPatterns && other != self && !textures.samePattern(self, other, pane)) patterns.add(dx, dy, dz, other);
             for (Direction direction : DIRECTIONS) {
                 if (!joined(dx, dy, dz, direction)) continue;
                 int next = index(dx + direction.getStepX(), dy + direction.getStepY(), dz + direction.getStepZ());

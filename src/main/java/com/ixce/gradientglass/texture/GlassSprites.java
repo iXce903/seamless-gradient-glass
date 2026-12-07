@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import net.minecraft.client.renderer.texture.atlas.SpriteSource;
+import net.minecraft.client.resources.metadata.animation.AnimationMetadataSection;
 //? if <1.21.4 {
 /*import com.ixce.gradientglass.mixin.SpriteSourcesAccessor;
 import net.minecraft.client.renderer.texture.atlas.SpriteSourceType;
@@ -44,7 +45,8 @@ public final class GlassSprites implements SpriteSource {
     // Only textures of the vanilla size have their borders covered where glass joins.
     static final int DEFAULT_SIZE = 16;
 
-    record Loaded(Map<Identifier, TextureNormalizer.Tint> tints, int[] averages, boolean[] replaced) {}
+    record Loaded(Map<Identifier, TextureNormalizer.Tint> tints, Map<Identifier, Identifier> ctmRules,
+                  int[] averages, boolean[] replaced) {}
     *///?} else {
     static final ResourceLocation[][] CTM = new ResourceLocation[MATERIALS + GlassMaterial.PANES][Ctm.TILES];
     static final ResourceLocation[][] PLAIN = new ResourceLocation[MATERIALS][16];
@@ -52,10 +54,11 @@ public final class GlassSprites implements SpriteSource {
     // Only textures of the vanilla size have their borders covered where glass joins.
     static final int DEFAULT_SIZE = 16;
 
-    record Loaded(Map<ResourceLocation, TextureNormalizer.Tint> tints, int[] averages, boolean[] replaced) {}
+    record Loaded(Map<ResourceLocation, TextureNormalizer.Tint> tints, Map<ResourceLocation, ResourceLocation> ctmRules,
+                  int[] averages, boolean[] replaced) {}
     //?}
 
-    static volatile Loaded loaded = new Loaded(Map.of(), new int[MATERIALS], new boolean[MATERIALS]);
+    static volatile Loaded loaded = new Loaded(Map.of(), Map.of(), new int[MATERIALS], new boolean[MATERIALS]);
 
     static {
         for (int slot = 0; slot < CTM.length; slot++) {
@@ -111,8 +114,10 @@ public final class GlassSprites implements SpriteSource {
         manager.listPacks().forEachOrdered(pack -> packPriority.put(pack.packId(), packPriority.size()));
         //? if >=1.21.11 {
         /*Map<Identifier, TextureNormalizer.Tint> tints = new HashMap<>();
+        Map<Identifier, Identifier> ctmRules = new HashMap<>();
         *///?} else {
         Map<ResourceLocation, TextureNormalizer.Tint> tints = new HashMap<>();
+        Map<ResourceLocation, ResourceLocation> ctmRules = new HashMap<>();
         //?}
         int[] averages = new int[MATERIALS];
         boolean[] replaced = new boolean[MATERIALS];
@@ -123,9 +128,16 @@ public final class GlassSprites implements SpriteSource {
             var resource = manager.getResource(texture(GlassMaterial.NAMES[material])).orElse(null);
             if (resource == null) continue;
             try {
-                var image = Pixels.read(resource);
-                if (image == null) {
+                boolean animated = animated(resource);
+                var image = animated ? null : Pixels.read(resource);
+                if (!animated && image == null) {
                     LOG.warn("Unsupported size for glass texture {}", GlassMaterial.NAMES[material]);
+                    continue;
+                }
+                replaced[material] = !resource.sourcePackId().equals("vanilla");
+                if (replaced[material]) plainPriority[material] = packPriority.getOrDefault(resource.sourcePackId(), -1);
+                if (animated) {
+                    atlas.add(PLAIN[material][15], resource);
                     continue;
                 }
                 if (material != GlassMaterial.CLEAR) {
@@ -135,8 +147,6 @@ public final class GlassSprites implements SpriteSource {
                     var tint = normalizer.tint(material, image);
                     for (var id : PLAIN[material]) tints.put(id, tint);
                 }
-                replaced[material] = !resource.sourcePackId().equals("vanilla");
-                if (replaced[material]) plainPriority[material] = packPriority.getOrDefault(resource.sourcePackId(), -1);
                 var pixels = image;
                 // Larger textures may draw their borders at any width, so they keep them.
                 for (int edges = pixels.size() > DEFAULT_SIZE ? 15 : 0; edges < 16; edges++) {
@@ -153,11 +163,15 @@ public final class GlassSprites implements SpriteSource {
             var resource = manager.getResource(texture(GlassMaterial.NAMES[material] + "_pane_top")).orElse(null);
             if (resource == null) continue;
             try {
+                var id = PANE_TOPS[material];
+                if (animated(resource)) {
+                    atlas.add(id, resource);
+                    continue;
+                }
                 var image = Pixels.read(resource);
                 if (image == null) continue;
                 var normalizer = new TextureNormalizer(List.of(image));
                 var top = normalizer.apply(image);
-                var id = PANE_TOPS[material];
                 tints.put(id, normalizer.tint(material, top));
                 atlas.add(id, opener -> top.sprite(id));
             } catch (IOException | RuntimeException e) {
@@ -185,6 +199,7 @@ public final class GlassSprites implements SpriteSource {
                 if (!Ctm.supported(props)) continue;
                 boolean compact = Ctm.compact(props);
                 List<Resource> tiles = null;
+                Resource animatedTile = null;
                 List<Pixels> images = null, normalized = null;
                 TextureNormalizer normalizer = null;
                 for (int slot = 0; slot < CTM.length; slot++) {
@@ -193,9 +208,21 @@ public final class GlassSprites implements SpriteSource {
                     if (found[slot] || !Ctm.matches(props, rule.getKey(), slotName(slot), pane)) continue;
                     // As in vanilla, a plain texture from a higher pack wins over this rule.
                     if (rulePriority < plainPriority[material]) continue;
-                    if (tiles == null) tiles = Ctm.tiles(manager, props, rule.getKey(), compact ? 5 : Ctm.TILES);
-                    if (tiles == null) break;
-                    if (material == GlassMaterial.CLEAR && !compact) {
+                    if (tiles == null) {
+                        tiles = Ctm.tiles(manager, props, rule.getKey(), compact ? 5 : Ctm.TILES);
+                        if (tiles == null) break;
+                        for (var tile : tiles) {
+                            if (!animated(tile)) continue;
+                            animatedTile = tile;
+                            break;
+                        }
+                    }
+                    if (compact && animatedTile != null) {
+                        // A compact sheet cannot combine animated quadrants. Keep an original animated tile.
+                        var id = CTM[slot][0];
+                        atlas.add(id, animatedTile);
+                        ctmRules.put(id, rule.getKey());
+                    } else if (!compact && (material == GlassMaterial.CLEAR || animatedTile != null)) {
                         for (int i = 0; i < Ctm.TILES; i++) atlas.add(CTM[slot][i], tiles.get(i));
                     } else {
                         if (images == null) {
@@ -225,6 +252,9 @@ public final class GlassSprites implements SpriteSource {
                             }
                         }
                     }
+                    if (!compact || animatedTile == null) {
+                        for (var id : CTM[slot]) ctmRules.put(id, rule.getKey());
+                    }
                     found[slot] = true;
                     remaining--;
                 }
@@ -232,7 +262,15 @@ public final class GlassSprites implements SpriteSource {
                 LOG.warn("Skipping glass CTM rule {}", rule.getKey(), e);
             }
         }
-        loaded = new Loaded(Map.copyOf(tints), averages, replaced);
+        loaded = new Loaded(Map.copyOf(tints), Map.copyOf(ctmRules), averages, replaced);
+    }
+
+    private static boolean animated(Resource resource) throws IOException {
+        //? if >=1.21.2 {
+        return resource.metadata().getSection(AnimationMetadataSection.TYPE).isPresent();
+        //?} else {
+        /*return resource.metadata().getSection(AnimationMetadataSection.SERIALIZER).isPresent();
+        *///?}
     }
 
     private static List<Pixels> read(List<Resource> tiles) throws IOException {

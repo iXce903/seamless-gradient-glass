@@ -18,7 +18,8 @@ public final class GlassTextures {
     private final GlassTexture[][] panes = new GlassTexture[GlassMaterial.PANES][16];
     private final GlassTexture[] paneTops = new GlassTexture[GlassMaterial.PANES];
     private final float[][] colors = new float[MATERIALS][];
-    private final boolean[][] samePattern = new boolean[MATERIALS][MATERIALS];
+    private final boolean[][] sameBlockPattern = new boolean[MATERIALS][MATERIALS];
+    private final boolean[][] samePanePattern = new boolean[MATERIALS][MATERIALS];
 
     public static final class Lazy {
         private volatile GlassTextures textures;
@@ -63,12 +64,22 @@ public final class GlassTextures {
             colors[material] = GlassColor.lab(average != 0 ? average : 0xffffffff);
         }
         for (int a = 1; a < MATERIALS; a++) {
-            var first = loaded.tints().get(blocks[a][0].sprite().contents().name());
             for (int b = 1; b < MATERIALS; b++) {
-                var second = loaded.tints().get(blocks[b][0].sprite().contents().name());
-                samePattern[a][b] = first == second || first == null || second == null || similar(first.sample(), second.sample());
+                sameBlockPattern[a][b] = samePattern(loaded, blocks[a][0], blocks[b][0]);
+                samePanePattern[a][b] = samePattern(loaded, pane(a, 0), pane(b, 0));
             }
         }
+    }
+
+    private static boolean samePattern(GlassSprites.Loaded loaded, GlassTexture a, GlassTexture b) {
+        var aId = a.sprite().contents().name();
+        var bId = b.sprite().contents().name();
+        var aRule = loaded.ctmRules().get(aId);
+        var bRule = loaded.ctmRules().get(bId);
+        if (aRule != null || bRule != null) return aRule != null && aRule.equals(bRule);
+        var first = loaded.tints().get(aId);
+        var second = loaded.tints().get(bId);
+        return first == second || first == null || second == null || similar(first.sample(), second.sample());
     }
 
     // Normalized textures that differ this little look the same once tinted.
@@ -87,8 +98,8 @@ public final class GlassTextures {
     }
 
     /** Whether two stained materials show the same pattern, so blending their textures would change nothing. */
-    public boolean samePattern(int a, int b) {
-        return samePattern[a][b];
+    public boolean samePattern(int a, int b, boolean pane) {
+        return (pane ? samePanePattern : sameBlockPattern)[a][b];
     }
 
     public GlassTexture block(int material, int tile) {
@@ -110,10 +121,10 @@ public final class GlassTextures {
     // White glass's CTM or pack texture outranks a color's vanilla texture, so a pack can cover all colors at once.
     private static GlassTexture resolve(TextureAtlas atlas, GlassSprites.Loaded loaded, int material, int edges, int tile, boolean pane) {
         boolean[] replaced = loaded.replaced();
-        TextureAtlasSprite sprite = ctm(atlas, material, tile, pane);
+        TextureAtlasSprite sprite = ctm(atlas, loaded, material, tile, pane);
         if (sprite == null && replaced[material]) sprite = plain(atlas, material, edges);
         if (sprite == null && material != GlassMaterial.CLEAR) {
-            sprite = ctm(atlas, GlassMaterial.WHITE, tile, pane);
+            sprite = ctm(atlas, loaded, GlassMaterial.WHITE, tile, pane);
             if (sprite == null && replaced[GlassMaterial.WHITE]) sprite = plain(atlas, GlassMaterial.WHITE, edges);
         }
         if (sprite == null) sprite = plain(atlas, material, edges);
@@ -127,9 +138,16 @@ public final class GlassTextures {
         return new GlassTexture(sprite, clear, tint == null ? null : tint.gain(), tint == null ? 1 : tint.alpha());
     }
 
-    private static TextureAtlasSprite ctm(TextureAtlas atlas, int material, int tile, boolean pane) {
-        TextureAtlasSprite sprite = pane ? find(atlas, GlassSprites.CTM[MATERIALS + material][tile]) : null;
-        return sprite != null ? sprite : find(atlas, GlassSprites.CTM[material][tile]);
+    private static TextureAtlasSprite ctm(TextureAtlas atlas, GlassSprites.Loaded loaded, int material, int tile, boolean pane) {
+        TextureAtlasSprite sprite = pane ? ctmSprite(atlas, loaded, MATERIALS + material, tile) : null;
+        return sprite != null ? sprite : ctmSprite(atlas, loaded, material, tile);
+    }
+
+    private static TextureAtlasSprite ctmSprite(TextureAtlas atlas, GlassSprites.Loaded loaded, int slot, int tile) {
+        var ids = GlassSprites.CTM[slot];
+        // An animated compact rule only registers the original tile in slot zero.
+        var id = loaded.ctmRules().containsKey(ids[tile]) ? ids[tile] : ids[0];
+        return find(atlas, id);
     }
 
     // A texture larger than the default keeps all its borders, so it only has the version with every border.

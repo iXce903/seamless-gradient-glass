@@ -15,11 +15,13 @@ public final class GlassConfig {
     private static final Logger LOG = LoggerFactory.getLogger("gradientglass");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path PATH = FabricLoader.getInstance().getConfigDir().resolve("gradientglass.json");
+    private static final float DEFAULT_TRANSITION_WIDTH = 1.5f;
+    private static final float DEFAULT_WEAK_CHANNEL = 0.2f;
     public static final int MAX_SUBDIVISIONS = 8;
 
     public static volatile GlassConfig current = new GlassConfig();
 
-    public float transitionWidth = 1.5f;
+    public float transitionWidth = DEFAULT_TRANSITION_WIDTH;
     public int blockSubdivisions = 4;
     public int paneRows = 4;
     public int paneSegments = 2;
@@ -27,7 +29,7 @@ public final class GlassConfig {
     public int patternLayers = 2;
     boolean beaconGradient = true;
     boolean beaconDye = true;
-    public float weakChannel = 0.2f;
+    public float weakChannel = DEFAULT_WEAK_CHANNEL;
     public int visibleAlpha = 32;
 
     public static boolean beaconGradient() {
@@ -47,12 +49,14 @@ public final class GlassConfig {
     }
 
     private void clamp() {
-        transitionWidth = Math.clamp(transitionWidth, 0.25f, GradientGlass.REACH);
+        transitionWidth = Float.isFinite(transitionWidth)
+                ? Math.clamp(transitionWidth, 0.25f, GradientGlass.REACH) : DEFAULT_TRANSITION_WIDTH;
         blockSubdivisions = Math.clamp(blockSubdivisions, 1, MAX_SUBDIVISIONS);
         paneRows = Math.clamp(paneRows, 1, MAX_SUBDIVISIONS);
         paneSegments = Math.clamp(paneSegments, 1, MAX_SUBDIVISIONS);
         patternLayers = Math.clamp(patternLayers, 0, PatternLayers.MAX_OTHERS);
-        weakChannel = Math.clamp(weakChannel, 0, 1);
+        weakChannel = Float.isFinite(weakChannel)
+                ? Math.clamp(weakChannel, 0, 1) : DEFAULT_WEAK_CHANNEL;
         visibleAlpha = Math.clamp(visibleAlpha, 0, 255);
     }
 
