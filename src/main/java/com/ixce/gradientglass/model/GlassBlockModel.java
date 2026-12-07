@@ -72,6 +72,11 @@ public final class GlassBlockModel extends WrapperBlockStateModel {
     public void emitQuads(QuadEmitter out, BlockAndTintGetter view, BlockPos pos, BlockState state,
                           RandomSource random, Predicate<Direction> cullTest) {
         var sampler = SAMPLER.get();
+        sampler.begin(view, pos, textures.get());
+        if (sampler.around.state(0, 0, 0) != state) {
+            super.emitQuads(out, view, pos, state, random, cullTest);
+            return;
+        }
         int faces = (1 << FACES.length) - 1;
         if (state.is(Blocks.BEACON)) {
             // The beacon keeps its inner model; only its glass shell is replaced.
@@ -85,7 +90,6 @@ public final class GlassBlockModel extends WrapperBlockStateModel {
             }
             faces = shell.faces;
         }
-        sampler.begin(view, pos, textures.get());
         int material = sampler.get(0, 0, 0);
         for (Direction face : FACES) {
             if ((faces & (1 << face.ordinal())) != 0 && !cullTest.test(face) && sampler.get(face, 1) == GlassMaterial.NONE) {
@@ -108,6 +112,11 @@ public final class GlassBlockModel extends WrapperBlockStateModel {
     public void emitBlockQuads(BlockAndTintGetter view, BlockState state, BlockPos pos,
                                Supplier<RandomSource> randomSupplier, RenderContext context) {
         var sampler = SAMPLER.get();
+        sampler.begin(view, pos, textures.get());
+        if (sampler.around.state(0, 0, 0) != state) {
+            super.emitBlockQuads(view, state, pos, randomSupplier, context);
+            return;
+        }
         int faces = (1 << FACES.length) - 1;
         if (state.is(Blocks.BEACON)) {
             var shell = sampler.shell;
@@ -120,7 +129,6 @@ public final class GlassBlockModel extends WrapperBlockStateModel {
             }
             faces = shell.faces;
         }
-        sampler.begin(view, pos, textures.get());
         int material = sampler.get(0, 0, 0);
         QuadEmitter out = context.getEmitter();
         for (Direction face : FACES) {
